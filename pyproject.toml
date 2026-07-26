@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eval-service"
+version = "0.1.0"
+description = "Arize Phoenix-based evaluation server and CI/CD gate."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Noah McGuire" }]
+dependencies = [
+    "arize-phoenix-client>=1.0",
+    "arize-phoenix-evals>=0.14",
+    "openinference-semantic-conventions>=0.1.9",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "pyyaml>=6.0",
+    "typer>=0.12",
+    "rich>=13.7",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+llm = [
+    "litellm>=1.40",
+]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+    "mypy>=1.10",
+]
+
+[project.scripts]
+eval-service = "eval_service.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eval_service"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

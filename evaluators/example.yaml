@@ -1,0 +1,41 @@
+# Example suite. Endpoint targets a running Phoenix (scripts/phoenix up starts one locally).
+
+phoenix:
+  endpoint: http://localhost:6006
+  project: default
+  # api_key: ${PHOENIX_API_KEY}   # or env EVAL_SERVICE_PHOENIX__API_KEY
+
+suites:
+  - name: llm-baseline
+    dataset:
+      # LLM spans in the last 6h
+      span_filter: 'span_kind == "LLM"'
+      lookback_hours: 6
+      limit: 500
+    evaluators:
+      - name: status
+        kind: span_status
+      - name: mentions-material
+        kind: regex_match
+        params:
+          pattern: '(?i)\b(material|compound|crystal)\b'
+      - name: helpfulness
+        kind: llm_judge
+        params:
+          model: openai/gpt-4o-mini
+          rails: [pass, fail]
+          provide_explanation: true
+          template: |
+            You are grading whether the assistant's response is a useful answer to the user's input.
+            Label 'pass' if useful, 'fail' otherwise.
+
+            [User input]
+            {input}
+
+            [Assistant output]
+            {output}
+    thresholds:
+      - metric: status
+        min_pass_rate: 0.99
+      - metric: helpfulness
+        min_pass_rate: 0.8

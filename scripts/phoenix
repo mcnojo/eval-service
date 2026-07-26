@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Local Phoenix control: up | down | logs | status | reset
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+COMPOSE="$REPO/docker/docker-compose.yml"
+ENV_FILE="$REPO/docker/.env"
+ENV_EXAMPLE="$REPO/docker/.env.example"
+
+dc() { docker compose --env-file "$ENV_FILE" -f "$COMPOSE" "$@"; }
+
+ensure_env() {
+    [[ -f "$ENV_FILE" ]] || { cp "$ENV_EXAMPLE" "$ENV_FILE"; echo "created $ENV_FILE"; }
+}
+
+wait_healthy() {
+    local url="http://localhost:${PHOENIX_HOST_PORT:-6006}/healthz"
+    printf "waiting for phoenix"
+    for _ in {1..60}; do
+        if curl -sf -o /dev/null "$url"; then echo " ok"; return 0; fi
+        printf "."; sleep 1
+    done
+    echo " timeout"; return 1
+}
+
+cmd="${1:-up}"; shift || true
+
+case "$cmd" in
+    up)
+        ensure_env
+        dc up -d "$@"
+        wait_healthy
+        echo "phoenix: http://localhost:${PHOENIX_HOST_PORT:-6006}"
+        ;;
+    down)
+        dc down "$@"
+        ;;
+    logs)
+        dc logs -f "$@"
+        ;;
+    status|ps)
+        dc ps
+        ;;
+    reset)
+        # destroys volumes — traces + annotations gone
+        read -rp "wipe all phoenix data (volumes) ? [y/N] " ans
+        [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "aborted"; exit 1; }
+        dc down -v
+        ;;
+    *)
+        echo "usage: $(basename "$0") {up|down|logs|status|reset}" >&2
+        exit 2
+        ;;
+esac

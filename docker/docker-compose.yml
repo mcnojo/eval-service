@@ -1,0 +1,40 @@
+services:
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    container_name: eval-phoenix
+    restart: unless-stopped
+    ports:
+      - "${PHOENIX_HOST_PORT:-6006}:6006"   # UI + OTLP/HTTP
+      - "${PHOENIX_GRPC_PORT:-4317}:4317"   # OTLP/gRPC
+    environment:
+      PHOENIX_WORKING_DIR: /phoenix
+      PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:${POSTGRES_PASSWORD:-phoenix}@postgres:5432/phoenix
+    # auth: uncomment env_file + set PHOENIX_ENABLE_AUTH=true and a ≥32-char
+    # PHOENIX_SECRET in docker/.env.auth. Unset = no-auth.
+    # env_file:
+    #   - .env.auth
+    volumes:
+      - phoenix_data:/phoenix
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: eval-phoenix-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: phoenix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-phoenix}
+      POSTGRES_DB: phoenix
+    volumes:
+      - phoenix_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phoenix -d phoenix"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  phoenix_data:
+  phoenix_pg:

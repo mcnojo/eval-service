@@ -1,0 +1,40 @@
+# Template for a *client* repo (e.g. matsci_agent): run the client's eval workload
+# (emits spans to Phoenix), then invoke `eval-service gate` to pass/fail the PR.
+#
+# Client-repo prereqs: eval workload that emits OTel spans; secrets PHOENIX_ENDPOINT,
+# PHOENIX_API_KEY, judge model keys (OPENAI_API_KEY, ...); a committed suite config.
+
+name: Eval Gate (example)
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      EVAL_SERVICE_PHOENIX__ENDPOINT: ${{ secrets.PHOENIX_ENDPOINT }}
+      EVAL_SERVICE_PHOENIX__API_KEY: ${{ secrets.PHOENIX_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v3
+      - run: uv python install 3.11
+
+      - name: Install eval-service
+        run: uv pip install --system "git+https://github.com/nojomcguire/eval-service.git@main#egg=eval-service[llm]"
+
+      # 1. client eval workload — emit spans to Phoenix under a stable per-PR project tag
+      - name: Run client eval workload
+        run: |
+          python -m your_package.eval_harness \
+            --phoenix-project "pr-${{ github.event.pull_request.number }}"
+
+      # 2. score + gate
+      - name: Gate
+        run: |
+          eval-service gate \
+            --config evaluators/ci.yaml \
+            --json | tee gate.json

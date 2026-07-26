@@ -216,3 +216,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node
+node_modules/
+
+# Pipeline artifacts — human labels + LLM extractions, not source
+pipelines/*/annotations/
+pipelines/*/claims/
+pipelines/*/claim_reviews/
