@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+
+# raw pipeline data — not source-controlled
+trees/
+pdfs/
